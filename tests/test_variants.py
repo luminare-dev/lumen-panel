@@ -355,7 +355,8 @@ class SeparationTest(Env):
 
     def test_cache_leftovers_and_reinstall_stay_with_their_variant(self):
         self.assertEqual(lines(inst.install, self.kh, options=self.options)[0], 0)
-        self.assertEqual(lines(inst.install, self.kh, options=self.dark)[0], 0)
+        with mock.patch.object(inst, "timestamp", return_value="20261021T030000000003Z"):
+            self.assertEqual(lines(inst.install, self.kh, options=self.dark)[0], 0)
         lumen_entry = fk.compiled_entry(self.cache, "aa" + "1" * 30, f"{self.lumen.resolve()}/templates/layout/base.twig")
         dark_entry = fk.compiled_entry(self.cache, "ab" + "2" * 30,
                                        f"{self.dark_theme.resolve()}/templates/layout/base.twig")
@@ -364,7 +365,7 @@ class SeparationTest(Env):
         for name in (".lumen-staging-20261021T030000000000Z", ".lumen-dark-staging-20261021T030000000000Z"):
             (self.kh / "theme" / name).mkdir()
         fk.set_version(self.kh, self.newer(5))
-        with self.at("3Z"):
+        with self.at("3Z") as ts:
             code, out = lines(inst.install, self.kh, options=self.dark)
         self.assertEqual(code, 0, out)
         self.assertFalse(dark_entry.exists())
@@ -373,7 +374,7 @@ class SeparationTest(Env):
         self.assertTrue(bulma_entry.exists())
         self.assertIn(".lumen-staging-20261021T030000000000Z", self.theme_dirs(), "Lumen's leftover stays")
         self.assertNotIn(".lumen-dark-staging-20261021T030000000000Z", self.theme_dirs())
-        saved = next((self.backups / "lumen-dark").glob("*3Z"))
+        saved = self.backups / "lumen-dark" / ts.return_value
         self.assertTrue((saved / "lumen-dark" / "_settings.json").is_file())
         self.assertEqual(len(list((saved / "twig-cache").rglob("*.php"))), 2)
         self.assertTrue((saved / "stale" / ".lumen-dark-staging-20261021T030000000000Z").is_dir())
@@ -382,13 +383,13 @@ class SeparationTest(Env):
 
     def test_hold_rollback_and_check_update_are_per_variant(self):
         self.assertEqual(lines(inst.install, self.kh, options=self.options)[0], 0)
-        with self.at("4Z"):
+        with self.at("4Z") as ts:
             self.assertEqual(lines(inst.install, self.kh, options=self.dark)[0], 0)
-        first_dark = next((self.backups / "lumen-dark").glob("*4Z"))
+        first_dark = self.backups / "lumen-dark" / ts.return_value
         fk.set_version(self.kh, self.newer(3))
-        with self.at("5Z"):
+        with self.at("5Z") as ts:
             self.assertEqual(lines(inst.install, self.kh, options=self.dark)[0], 0)
-        second_dark = next((self.backups / "lumen-dark").glob("*5Z"))
+        second_dark = self.backups / "lumen-dark" / ts.return_value
         # a Lumen Dark backup never goes back as Lumen, and the other way round
         with self.assertRaises(inst.InstallError) as ctx:
             inst.rollback(self.kh, second_dark, options=self.options, out=lambda _l: None)
@@ -459,12 +460,12 @@ class SeparationTest(Env):
             code, out = lines(inst.uninstall, self.kh, options=self.dark, panel_url="https://panel.example.org/")
         self.assertEqual(code, inst.EXIT_ACTIVE)
         self.assertIn("still loads the Lumen Dark stylesheet", out)
-        with self.at("6Z"):
+        with self.at("6Z") as ts:
             code, out = lines(inst.uninstall, self.kh, options=self.dark, confirmed=True)
         self.assertEqual(code, 0, out)
         self.assertEqual(self.theme_dirs(), [self.layout, "lumen"])
         self.assertTrue(verify(self.lumen, self.kh).ok)
-        backup = next((self.backups / "lumen-dark").glob("*6Z"))
+        backup = self.backups / "lumen-dark" / ts.return_value
         self.assertTrue((backup / "lumen-dark" / "_settings.json").is_file())
         self.assertIn("rollback --variant lumen-dark", (backup / "ROLLBACK.txt").read_text(encoding="utf-8"))
         code, out = lines(inst.check_update, self.kh, options=self.dark)
