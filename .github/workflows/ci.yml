@@ -75,7 +75,7 @@ jobs:
                 --out "$RUNNER_TEMP/$variant"
               python3 -m lumen_panel verify "$RUNNER_TEMP/$variant" --variant "$variant" \
                 --keyhelp "$RUNNER_TEMP/keyhelp-$layout"
-              test -f "$RUNNER_TEMP/$variant/assets/lumen-island.js"
+              test -f "$RUNNER_TEMP/$variant/assets/js/lumen-island.js"
               if grep -rl '_app.theme.url' "$RUNNER_TEMP/$variant/templates"; then
                 echo "error: a built template still loads the default theme's files from the active theme" >&2
                 exit 1
@@ -83,10 +83,10 @@ jobs:
             done
           done
           # each theme folder holds its own stylesheets only
-          test -f "$RUNNER_TEMP/lumen/assets/lumen.css"
-          test ! -e "$RUNNER_TEMP/lumen/assets/lumen-night.css"
-          test -f "$RUNNER_TEMP/lumen-dark/assets/lumen-night-rtl.css"
-          test ! -e "$RUNNER_TEMP/lumen-dark/assets/lumen.css"
+          test -f "$RUNNER_TEMP/lumen/assets/css/lumen.css"
+          test ! -e "$RUNNER_TEMP/lumen/assets/css/lumen-night.css"
+          test -f "$RUNNER_TEMP/lumen-dark/assets/css/lumen-night-rtl.css"
+          test ! -e "$RUNNER_TEMP/lumen-dark/assets/css/lumen.css"
 
       - name: Lumen Dark never refers to the panel's dark stylesheets or images
         run: |

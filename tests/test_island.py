@@ -135,7 +135,9 @@ class ContribUnitsTest(unittest.TestCase):
         self.assertEqual(svc["ProtectSystem"], "strict")
         writable = svc["ReadWritePaths"].split()
         keyhelp = svc["ExecStart"].split("--keyhelp ")[1]
-        self.assertEqual(set(writable), {f"{keyhelp}/theme", f"{keyhelp}/cache/twig", "/root/backups/lumen-panel"})
+        # "-": optional paths (cache/twig before KeyHelp 26.3, /var/cache/keyhelp/twig since)
+        self.assertEqual(set(writable), {f"{keyhelp}/theme", f"-{keyhelp}/cache/twig", "-/var/cache/keyhelp/twig",
+                                         "/root/backups/lumen-panel"})
         self.assertEqual(svc["PrivateNetwork"], "true")
         self.assertIn("MemoryMax", svc)
         self.assertEqual(svc["ReadOnlyPaths"].split(), [f"-{keyhelp}/theme/default", f"-{keyhelp}/theme/bulma"],
