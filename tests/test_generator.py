@@ -697,3 +697,12 @@ class SettingsFileTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TwigCacheFoldersTest(unittest.TestCase):
+    def test_system_cache_only_for_the_standard_install(self):
+        from lumen_panel.keyhelp import KeyHelpTree
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = KeyHelpTree(Path(tmp))
+            self.assertEqual(tree.twig_caches, [Path(tmp) / "cache" / "twig"],
+                             "a panel copy outside /home/keyhelp/www/keyhelp never touches /var/cache/keyhelp")

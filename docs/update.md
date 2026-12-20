@@ -77,6 +77,8 @@ lumen-panel 0.2.0 kept `lumen.css`, `lumen-island.js` and the logos directly in 
 `assets/brand/`, so after the update they loaded without styles or logos. Since then the
 generator installs every file into one of those folders (`css/lumen.css`, `js/lumen-island.js`,
 `img/brand/…`), and `verify` reads the panel's rule and fails if any asset sits outside it.
+26.3 also moved the compiled templates from `cache/twig` to `/var/cache/keyhelp/twig`; an install
+now moves stale Lumen entries out of both, so the panel can't keep serving an old build.
 Rebuild once with `sync` (or let the units below do it).
 
 ## When the patch set does not fit the new templates

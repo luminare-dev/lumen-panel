@@ -21,6 +21,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+STANDARD_ROOT = Path("/home/keyhelp/www/keyhelp")
+SYSTEM_TWIG_CACHE = Path("/var/cache/keyhelp/twig")
+
 from . import BASE_THEME_DIR_NAME, BASE_THEME_DIR_NAMES, LEGACY_BASE_THEME_DIR_NAME, THEME_DIR_NAME
 
 if TYPE_CHECKING:
@@ -101,6 +104,16 @@ class KeyHelpTree:
     @property
     def twig_cache(self) -> Path:
         return self.root / "cache" / "twig"
+
+    @property
+    def twig_caches(self) -> list[Path]:
+        """Every folder that can hold compiled templates of this panel. KeyHelp 26.3 moved the cache
+        from <root>/cache/twig to /var/cache/keyhelp/twig; the system folder is only used for the
+        standard install, never for a copy of the panel elsewhere (tests, staging)."""
+        caches = [self.twig_cache]
+        if self.root.resolve() == STANDARD_ROOT and SYSTEM_TWIG_CACHE.is_dir():
+            caches.append(SYSTEM_TWIG_CACHE)
+        return caches
 
     def validate(self) -> "KeyHelpTree":
         if not self.root.is_dir():
