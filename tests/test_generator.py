@@ -706,3 +706,16 @@ class TwigCacheFoldersTest(unittest.TestCase):
             tree = KeyHelpTree(Path(tmp))
             self.assertEqual(tree.twig_caches, [Path(tmp) / "cache" / "twig"],
                              "a panel copy outside /home/keyhelp/www/keyhelp never touches /var/cache/keyhelp")
+
+
+class LazySourceCacheTest(unittest.TestCase):
+    def test_entries_without_a_recorded_path_are_selected(self):
+        from lumen_panel.twigcache import unattributable_entries
+        with tempfile.TemporaryDirectory() as tmp:
+            sub = Path(tmp) / "37"
+            sub.mkdir()
+            lazy = sub / ("a" * 32 + ".php")
+            lazy.write_text('<?php return Source::createWithLazyPath("", "layout/extern.twig", $this->getSourcePath(...));')
+            old = sub / ("b" * 32 + ".php")
+            old.write_text('<?php return new Source("", "layout/extern.twig", "/x/theme/default/templates/layout/extern.twig");')
+            self.assertEqual(unattributable_entries(Path(tmp)), [lazy])
