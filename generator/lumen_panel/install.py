@@ -723,7 +723,7 @@ def detect_active(panel_url: str, *, insecure: bool = False, timeout: float = 10
     except (urllib.error.URLError, OSError, ValueError):
         return None
     folder = f"/theme/{variant.dir_name}/".encode("ascii")
-    if folder + b"assets/lumen" in body:
+    if folder + b"assets/css/lumen" in body or folder + b"assets/lumen" in body:
         return True
     if folder not in body and any(f"/theme/{n}/assets/css/style".encode("ascii") in body for n in BASE_THEME_DIR_NAMES):
         return False

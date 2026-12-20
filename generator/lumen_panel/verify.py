@@ -31,6 +31,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass, field
+import re
 from pathlib import Path
 
 from . import BASE_THEME_DIR_NAMES, LEGACY_BASE_THEME_DIR_NAME, variants
@@ -38,6 +39,20 @@ from .build import MANIFEST_NAME
 from .keyhelp import KeyHelpError, KeyHelpTree, layout_text, list_files
 from .patches import PatchError, marker, patch_contents, patch_from_record, read_text_exact, rebase
 from .twig import asset_references, check as twig_check
+
+SERVED_DIRS = frozenset({"css", "fonts", "img", "js", "vendor"})
+KEYHELP_APACHE_CONF = Path("/etc/apache2/keyhelp/keyhelp.conf")
+
+
+def keyhelp_served_dirs(conf: Path = KEYHELP_APACHE_CONF) -> frozenset[str]:
+    """Folders below theme/<name>/assets/ the panel's Apache config serves (its AliasMatch), or the
+    KeyHelp 26.3 set when the config can't be read (tests, other web servers)."""
+    try:
+        text = conf.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return SERVED_DIRS
+    m = re.search(r'AliasMatch\s+"\^/theme/[^"]*?/assets/\(([a-z0-9_|-]+)\)/', text)
+    return frozenset(m.group(1).split("|")) if m else SERVED_DIRS
 from .variants import PRO_DARK_MODE_MARKERS, Variant
 
 
@@ -306,6 +321,17 @@ def verify(theme_dir: Path, keyhelp_root: Path | None = None, variant: Variant |
                                      f"the folder of '{other.display_name}'")
     if refs_ok:
         report.passed.append(f"assets ({nrefs} references resolved)")
+
+    # 5b. every asset sits where KeyHelp's web server serves theme files (assets/css|fonts|img|js|vendor
+    # since 26.3); anything else answers 404 and the theme silently loses its styles and logos
+    served_dirs = keyhelp_served_dirs()
+    assets_root = theme_dir / "assets"
+    unserved = sorted(str(f.relative_to(assets_root)) for f in assets_root.rglob("*")
+                      if f.is_file() and f.relative_to(assets_root).parts[0] not in served_dirs) if assets_root.is_dir() else []
+    if unserved:
+        report.errors.append(f"assets the panel does not serve (only {', '.join(sorted(served_dirs))}/ are): {', '.join(unserved[:8])}")
+    else:
+        report.passed.append(f"served folders ({', '.join(sorted(served_dirs))})")
 
     # 6. screenshot
     if (theme_dir / "_screenshot.png").is_file():

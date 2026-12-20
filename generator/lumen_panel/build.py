@@ -12,7 +12,7 @@ Two variants share this build (variants.py): Lumen (theme/lumen) and Lumen Dark
     templates/           copy of the default theme's templates (theme/default since KeyHelp 26.2,
                          theme/bulma before) with the variant's patch set applied and every
                          {{ _app.theme.url }} pointed at the default theme's folder
-    assets/              the variant's stylesheets, lumen-island.js, fonts/, brand/*.svg (from
+    assets/              css/ (the variant's stylesheets), js/lumen-island.js, fonts/, img/brand/*.svg (from
                          dist/assets; any file no variant uses stops the build, because the
                          panel's web root is public); with a customization (custom.py) its
                          overrides appended to the stylesheets and its uploads in custom/
@@ -26,6 +26,7 @@ from __future__ import annotations
 import datetime as _dt
 import hashlib
 import json
+import re
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -46,6 +47,46 @@ DEFAULT_CUSTOM = REPO_ROOT / "custom"
 
 # Files every variant needs besides its own stylesheets; the patches add their own "assets" lists.
 COMMON_ASSETS = ("lumen-island.js", "fonts/Sora[wght].ttf", "fonts/OFL.txt", "brand/favicon.svg")
+
+# KeyHelp 26.3 serves theme files only from assets/{css,fonts,img,js,vendor}/ (an AliasMatch in its
+# own Apache config, which every panel update rewrites), so assets are installed into those folders.
+# Everything else (manifest, hashes, patch "assets" lists) keeps the logical names of dist/assets.
+FONT_SUFFIXES = (".woff2", ".woff", ".ttf", ".otf")
+
+
+def served(rel: str) -> str:
+    """Where a logical asset (lumen.css, brand/x.svg, fonts/x.ttf, custom/x.png) lives below assets/."""
+    if rel.startswith("fonts/"):
+        return rel
+    if rel.endswith(".css"):
+        return "css/" + rel
+    if rel.endswith(".js"):
+        return "js/" + rel
+    if rel.startswith("custom/") and rel.lower().endswith(FONT_SUFFIXES):
+        return "fonts/" + rel
+    if rel.lower().endswith(".txt"):
+        return "fonts/" + rel
+    return "img/" + rel
+
+
+_CSS_URL_RE = re.compile(r"""url\((["']?)(?!data:|https?:|/|\.\./)([^"')]+)\1\)""")
+
+
+def serve_css_urls(css: str) -> str:
+    """Relative url(...) in a stylesheet now in assets/css/: point it at the served location."""
+    return _CSS_URL_RE.sub(lambda m: f"url({m.group(1)}../{served(m.group(2))}{m.group(1)})", css)
+
+
+def install_assets(src: Path, dest: Path, files: list[str]) -> None:
+    """Copy logical assets to their served paths; stylesheets get their relative URLs rewritten."""
+    for rel in files:
+        target = dest / served(rel)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if rel.endswith(".css"):
+            target.write_text(serve_css_urls((src / rel).read_text(encoding="utf-8")), encoding="utf-8")
+        else:
+            shutil.copyfile(src / rel, target)
+
 
 MANIFEST_NAME = "_lumen_build.json"
 README_NAME = "LUMEN-README.txt"
@@ -164,8 +205,8 @@ def _readme(result_version: str, base_version: str, variant: Variant = DEFAULT_V
         "templates/ is a copy of the local default theme (theme/" + base_theme + ", version " + base_version + ")\n"
         "with the lumen-panel patch set applied. Those templates belong to Keyweb AG and are\n"
         "licensed with KeyHelp; do not redistribute this folder. assets/ holds lumen-panel's own\n"
-        "files (MIT), the Sora font (SIL Open Font License 1.1, see assets/fonts/OFL.txt) and the\n"
-        "Luminare logo files in assets/brand/ (not licensed for reuse).\n\n"
+        "files (MIT) in css/, js/ and img/, the Sora font (SIL Open Font License 1.1, see\n"
+        "assets/fonts/OFL.txt) and the Luminare logo files in assets/img/brand/ (not licensed for reuse).\n\n"
         "After a KeyHelp update, rebuild: python3 -m lumen_panel sync" + variant.cli_args
         + " --keyhelp <KeyHelp web root>\n"
         "Not affiliated with or endorsed by Keyweb AG. KeyHelp is a registered trademark of Keyweb AG.\n"
@@ -279,7 +320,7 @@ def build(keyhelp_root: Path, out_dir: Path, *, variant: Variant = DEFAULT_VARIA
     template_sha = dict(copied)
     for rel in sorted(set(patched_files(patches)) | set(rebased)):
         template_sha[rel] = hashlib.sha256((out_dir / "templates" / rel).read_bytes()).hexdigest()
-    _copy_tree(assets_dir, out_dir / "assets", assets)
+    install_assets(assets_dir, out_dir / "assets", assets)
     if custom is not None:
         _custom.apply_to_assets(custom, out_dir / "assets", variant.stylesheets)
     shot = write_screenshot(out_dir / "_screenshot.png", lockup_svg=assets_dir / variant.screenshot_lockup,

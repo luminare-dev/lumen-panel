@@ -96,8 +96,8 @@ class PatchTest(Env):
             self.assertEqual(text.count(p.marker), 1, p.id)
             self.assertNotIn("@@", text)
         base = (out / "layout/base.twig").read_text(encoding="utf-8")
-        self.assertLess(base.index(fk.theme_url(self.layout) + "/assets/css/style"), base.index("/theme/lumen/assets/lumen"))
-        self.assertLess(base.index("/theme/lumen/assets/lumen"), base.index("{% block page_css %}"))
+        self.assertLess(base.index(fk.theme_url(self.layout) + "/assets/css/style"), base.index("/theme/lumen/assets/css/lumen"))
+        self.assertLess(base.index("/theme/lumen/assets/css/lumen"), base.index("{% block page_css %}"))
         self.assertLess(base.index("{% block lumen_island %}"), base.index("</body>"))
         intern = (out / "layout/intern.twig").read_text(encoding="utf-8")
         self.assertTrue(intern.startswith("{% extends 'layout/base.twig' %}"))
@@ -160,9 +160,13 @@ class BuildVerifyTest(Env):
         self.assertEqual(settings["lumen_base_version"], self.version)
         self.assertIn("Not affiliated with or endorsed by Keyweb AG", settings["description"])
         self.assertTrue((out / "_screenshot.png").is_file())
-        self.assertTrue((out / "assets" / "lumen-island.js").is_file())
+        self.assertTrue((out / "assets" / "js" / "lumen-island.js").is_file())
         # KeyHelp's own assets are never copied
-        self.assertFalse((out / "assets" / "css").exists())
+        self.assertFalse((out / "assets" / "css" / "style.css").exists())  # KeyHelp's own stylesheet is never copied
+        # KeyHelp 26.3 serves theme files only from these folders; anything else is a 404 on the panel
+        stray = [str(f.relative_to(out / "assets")) for f in (out / "assets").rglob("*")
+                 if f.is_file() and f.relative_to(out / "assets").parts[0] not in {"css", "fonts", "img", "js", "vendor"}]
+        self.assertEqual(stray, [], "every asset must sit in a folder the panel serves")
         report = verify(out, self.kh)
         self.assertTrue(report.ok, report.errors)
         self.assertTrue(any(p.startswith("assets (") for p in report.passed))
@@ -190,7 +194,7 @@ class BuildVerifyTest(Env):
     def test_verify_finds_problems(self):
         out = self.build_to(self.tmp / "out").out_dir
         (self.base / "templates" / "views" / "new.twig").write_text("x", encoding="utf-8")
-        (out / "assets" / "brand" / "luminare-lockup-compact-dark.svg").unlink()
+        (out / "assets" / "img" / "brand" / "luminare-lockup-compact-dark.svg").unlink()
         intern = out / "templates" / "layout" / "intern.twig"
         intern.write_text(intern.read_text(encoding="utf-8") + "{% if x %}\n" + marker("intern-logo"), encoding="utf-8")
         errors = "\n".join(verify(out, self.kh).errors)

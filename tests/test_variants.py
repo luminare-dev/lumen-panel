@@ -240,9 +240,9 @@ class BuildTest(Env):
         self.assertEqual(manifest["variant"], "lumen-dark")
         self.assertEqual(manifest["substitutions"]["LUMEN_THEME_DIR"], "lumen-dark")
         self.assertEqual(manifest["patches_sha256"], patch_set_sha256(fk.PATCHES, "lumen-dark", theme_dir="lumen-dark"))
-        css = sorted(p.name for p in (out / "assets").glob("*.css"))
+        css = sorted(p.name for p in (out / "assets" / "css").glob("*.css"))
         self.assertEqual(css, ["lumen-night-rtl.css", "lumen-night.css"], "only Lumen Dark's stylesheets")
-        self.assertTrue((out / "assets" / "lumen-island.js").is_file())
+        self.assertTrue((out / "assets" / "js" / "lumen-island.js").is_file())
         self.assertIn("always dark", (out / "LUMEN-README.txt").read_text(encoding="utf-8"))
         self.assertIn("sync --variant lumen-dark", (out / "LUMEN-README.txt").read_text(encoding="utf-8"))
         base = (out / "templates" / "layout" / "base.twig").read_text(encoding="utf-8")
@@ -250,21 +250,21 @@ class BuildTest(Env):
         self.assertRegex(base, r"<body class=\"[^\"]*\{# lumen-panel:night-body-class #\} lumen-night\">")
         self.assertIn('<meta name="color-scheme" content="dark">', base)
         self.assertIn('<meta name="theme-color" content="#0A1224">', base)
-        self.assertEqual(asset_references(base, "lumen-dark"), ["assets/lumen-night-rtl.css", "assets/lumen-night.css"])
+        self.assertEqual(asset_references(base, "lumen-dark"), ["assets/css/lumen-night-rtl.css", "assets/css/lumen-night.css"])
         self.assertEqual(asset_references(base, "lumen"), [])
         for rel in ("layout/intern.twig", "layout/extern.twig", "layout/popup.twig"):
             text = (out / "templates" / rel).read_text(encoding="utf-8")
             self.assertNotIn("-light.svg", text, rel)
             self.assertEqual(asset_references(text, "lumen"), [], rel)
             for ref in asset_references(text, "lumen-dark"):
-                self.assertTrue(ref.endswith("-dark.svg") or ref == "assets/lumen-island.js", ref)
+                self.assertTrue(ref.endswith("-dark.svg") or ref == "assets/js/lumen-island.js", ref)
         self.assertTrue(verify(out, self.kh).ok)
         self.assertTrue(verify(out).ok)
         self.assertTrue(verify(out, self.kh, variant=LUMEN_DARK).ok)
 
     def test_lumen_build_takes_only_its_own_stylesheets(self):
         out = self.build_to(self.tmp / "lumen").out_dir
-        css = sorted(p.name for p in (out / "assets").glob("*.css"))
+        css = sorted(p.name for p in (out / "assets" / "css").glob("*.css"))
         self.assertEqual(css, ["lumen-dark-rtl.css", "lumen-dark.css", "lumen-rtl.css", "lumen.css"])
         manifest = json.loads((out / "_lumen_build.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["variant"], "lumen")
