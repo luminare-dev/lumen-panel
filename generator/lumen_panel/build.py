@@ -69,7 +69,7 @@ def served(rel: str) -> str:
     return "img/" + rel
 
 
-_CSS_URL_RE = re.compile(r"""url\((["']?)(?!data:|https?:|/|\.\./)([^"')]+)\1\)""")
+_CSS_URL_RE = re.compile(r"""url\(\s*(["']?)(?!\s|data:|https?:|/|\.\./|#)([^"')]+?)\1\s*\)""")
 
 
 def serve_css_urls(css: str) -> str:
