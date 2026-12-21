@@ -322,7 +322,8 @@ class SeparationTest(Env):
         self.backups = self.tmp / "backups"
 
     def at(self, suffix: str):
-        return mock.patch.object(inst, "timestamp", return_value=inst.timestamp()[:-1] + suffix)
+        # "x" never occurs in a real timestamp, so a glob for "*x3Z" can not match a backup made at a real time
+        return mock.patch.object(inst, "timestamp", return_value=inst.timestamp()[:-1] + "x" + suffix)
 
     def theme_dirs(self) -> list[str]:
         return sorted(p.name for p in (self.kh / "theme").iterdir())
@@ -373,7 +374,7 @@ class SeparationTest(Env):
         self.assertTrue(bulma_entry.exists())
         self.assertIn(".lumen-staging-20261021T030000000000Z", self.theme_dirs(), "Lumen's leftover stays")
         self.assertNotIn(".lumen-dark-staging-20261021T030000000000Z", self.theme_dirs())
-        saved = next((self.backups / "lumen-dark").glob("*3Z"))
+        saved = next((self.backups / "lumen-dark").glob("*x3Z"))
         self.assertTrue((saved / "lumen-dark" / "_settings.json").is_file())
         self.assertEqual(len(list((saved / "twig-cache").rglob("*.php"))), 2)
         self.assertTrue((saved / "stale" / ".lumen-dark-staging-20261021T030000000000Z").is_dir())
@@ -384,11 +385,11 @@ class SeparationTest(Env):
         self.assertEqual(lines(inst.install, self.kh, options=self.options)[0], 0)
         with self.at("4Z"):
             self.assertEqual(lines(inst.install, self.kh, options=self.dark)[0], 0)
-        first_dark = next((self.backups / "lumen-dark").glob("*4Z"))
+        first_dark = next((self.backups / "lumen-dark").glob("*x4Z"))
         fk.set_version(self.kh, self.newer(3))
         with self.at("5Z"):
             self.assertEqual(lines(inst.install, self.kh, options=self.dark)[0], 0)
-        second_dark = next((self.backups / "lumen-dark").glob("*5Z"))
+        second_dark = next((self.backups / "lumen-dark").glob("*x5Z"))
         # a Lumen Dark backup never goes back as Lumen, and the other way round
         with self.assertRaises(inst.InstallError) as ctx:
             inst.rollback(self.kh, second_dark, options=self.options, out=lambda _l: None)
@@ -464,7 +465,7 @@ class SeparationTest(Env):
         self.assertEqual(code, 0, out)
         self.assertEqual(self.theme_dirs(), [self.layout, "lumen"])
         self.assertTrue(verify(self.lumen, self.kh).ok)
-        backup = next((self.backups / "lumen-dark").glob("*6Z"))
+        backup = next((self.backups / "lumen-dark").glob("*x6Z"))
         self.assertTrue((backup / "lumen-dark" / "_settings.json").is_file())
         self.assertIn("rollback --variant lumen-dark", (backup / "ROLLBACK.txt").read_text(encoding="utf-8"))
         code, out = lines(inst.check_update, self.kh, options=self.dark)
