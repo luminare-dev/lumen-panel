@@ -74,7 +74,12 @@ _CSS_URL_RE = re.compile(r"""url\(\s*(["']?)(?!\s|data:|https?:|/|\.\./|#)([^"')
 
 def serve_css_urls(css: str) -> str:
     """Relative url(...) in a stylesheet now in assets/css/: point it at the served location."""
-    return _CSS_URL_RE.sub(lambda m: f"url({m.group(1)}../{served(m.group(2))}{m.group(1)})", css)
+    def rewrite(m: re.Match[str]) -> str:
+        value = m.group(2)
+        path = re.split(r"[?#]", value, maxsplit=1)[0]
+        return f"url({m.group(1)}../{served(path)}{value[len(path):]}{m.group(1)})"
+
+    return _CSS_URL_RE.sub(rewrite, css)
 
 
 def install_assets(src: Path, dest: Path, files: list[str]) -> None:
