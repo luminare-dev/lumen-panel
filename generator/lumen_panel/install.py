@@ -53,7 +53,7 @@ from .build import (DEFAULT_ASSETS, DEFAULT_CUSTOM, DEFAULT_PATCHES, MANIFEST_NA
                     build, load_custom)
 from .keyhelp import KeyHelpTree, tree_sha256
 from .patches import PatchError, patch_set_sha256
-from .twigcache import find_theme_entries
+from .twigcache import find_theme_entries, unattributable_entries
 from .variants import DEFAULT_VARIANT, LUMEN, Variant
 from .verify import layout_mismatch, verify
 
@@ -280,13 +280,16 @@ def move_cache_entries(tree: KeyHelpTree, dest: Path, variant: Variant = DEFAULT
 
     An entry that disappears meanwhile (the panel clears its own cache) is skipped."""
     moved: list[Path] = []
-    for entry in find_theme_entries(tree.twig_cache, tree.root, variant.dir_name):
-        target = dest / entry.parent.name / entry.name
-        try:
-            _move(entry, target)
-        except FileNotFoundError:
-            continue
-        moved.append(target)
+    for i, cache in enumerate(tree.twig_caches):
+        entries = find_theme_entries(cache, tree.root, variant.dir_name)
+        for entry in entries + [e for e in unattributable_entries(cache) if e not in entries]:
+            # entries of the system cache (KeyHelp 26.3+) go to their own folder, so names never collide
+            target = (dest if i == 0 else dest / "system") / entry.parent.name / entry.name
+            try:
+                _move(entry, target)
+            except FileNotFoundError:
+                continue
+            moved.append(target)
     return moved
 
 
@@ -511,11 +514,11 @@ def _dry_run(tree: KeyHelpTree, options: Options, ts: str, now: _dt.datetime | N
     held = read_hold(options)
     if held:
         out(f"dry run: {hold_text(held, v)} (an install releases the hold)")
-    entries = find_theme_entries(tree.twig_cache, tree.root, v.dir_name)
+    entries = [e for cache in tree.twig_caches for e in find_theme_entries(cache, tree.root, v.dir_name) + unattributable_entries(cache)]
     out(f"dry run: would build in {tree.theme_root / (v.staging_prefix + ts)} and swap it in at {target}")
     if target.exists():
         out(f"dry run: would move the current theme/{v.dir_name} to {options.backups / ts / v.dir_name}")
-    out(f"dry run: would move {len(entries)} compiled {v.display_name} template(s) out of {tree.twig_cache}")
+    out(f"dry run: would move {len(entries)} compiled {v.display_name} template(s) out of {', '.join(str(c) for c in tree.twig_caches)}")
     out(f"dry run: would set owner {options.owner or '(unchanged)'}, folders 755, files 644; nothing was written")
     return EXIT_OK if ok else EXIT_FAILED
 
@@ -723,7 +726,7 @@ def detect_active(panel_url: str, *, insecure: bool = False, timeout: float = 10
     except (urllib.error.URLError, OSError, ValueError):
         return None
     folder = f"/theme/{variant.dir_name}/".encode("ascii")
-    if folder + b"assets/lumen" in body:
+    if folder + b"assets/css/lumen" in body or folder + b"assets/lumen" in body:
         return True
     if folder not in body and any(f"/theme/{n}/assets/css/style".encode("ascii") in body for n in BASE_THEME_DIR_NAMES):
         return False

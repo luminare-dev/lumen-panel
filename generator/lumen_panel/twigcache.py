@@ -24,6 +24,9 @@ _SUBDIR_RE = re.compile(r"^[0-9a-f]{2}$")
 _FILE_RE = re.compile(r"^[0-9a-f]{16,128}\.php$")
 _SOURCE_RE = re.compile(rb'new\s+Source\(\s*"(?:[^"\\]|\\.)*"\s*,\s*"((?:[^"\\]|\\.)*)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\)')
 MAX_ENTRY_BYTES = 4 * 1024 * 1024
+# Twig 3.15+ (KeyHelp 26.3) no longer writes the template path into the compiled file, only the
+# logical name, which is the same for every theme: Source::createWithLazyPath("", "<name>", ...).
+_LAZY_RE = re.compile(rb"Source::createWithLazyPath\(")
 
 
 def _unescape(raw: bytes) -> str:
@@ -58,4 +61,30 @@ def find_theme_entries(cache_dir: Path, keyhelp_root: Path, theme_dir_name: str)
             sources = recorded_sources(entry)
             if sources and all(s.startswith(absolute) or s.startswith(relative) for s in sources):
                 found.append(entry)
+    return found
+
+
+def _entries(cache_dir: Path):
+    if not cache_dir.is_dir():
+        return
+    for sub in sorted(cache_dir.iterdir()):
+        if sub.is_symlink() or not sub.is_dir() or not _SUBDIR_RE.match(sub.name):
+            continue
+        for entry in sorted(sub.iterdir()):
+            if not entry.is_symlink() and entry.is_file() and _FILE_RE.match(entry.name):
+                yield entry
+
+
+def unattributable_entries(cache_dir: Path) -> list[Path]:
+    """Entries in the newer format, which records no path and so cannot be tied to a theme.
+
+    After a rebuild these are moved aside as well (Twig recompiles them on the next request): with
+    auto_reload off, a compiled copy of an old Lumen template would otherwise keep being served."""
+    found: list[Path] = []
+    for entry in _entries(cache_dir):
+        try:
+            if entry.stat().st_size <= MAX_ENTRY_BYTES and _LAZY_RE.search(entry.read_bytes()) and not recorded_sources(entry):
+                found.append(entry)
+        except OSError:
+            continue
     return found

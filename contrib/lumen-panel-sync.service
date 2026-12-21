@@ -54,7 +54,8 @@ MemorySwapMax=0
 # owned by root (the backup root is root-only).
 # Create the backup folder once before the first run: install -d -m 700 /root/backups/lumen-panel
 ProtectSystem=strict
-ReadWritePaths=/home/keyhelp/www/keyhelp/theme /home/keyhelp/www/keyhelp/cache/twig /root/backups/lumen-panel
+# -/var/cache/keyhelp/twig: KeyHelp 26.3 keeps compiled templates there ("-": fine when missing)
+ReadWritePaths=/home/keyhelp/www/keyhelp/theme -/home/keyhelp/www/keyhelp/cache/twig -/var/cache/keyhelp/twig /root/backups/lumen-panel
 ReadOnlyPaths=-/home/keyhelp/www/keyhelp/theme/default -/home/keyhelp/www/keyhelp/theme/bulma
 PrivateTmp=true
 PrivateNetwork=true

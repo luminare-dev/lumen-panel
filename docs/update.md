@@ -68,6 +68,19 @@ python3 -m lumen_panel release              # let sync rebuild it again
 
 `install` also ends the hold.
 
+## KeyHelp 26.3: where theme files are served from
+
+From KeyHelp 26.3 the panel's web server only serves theme files below `assets/css/`,
+`assets/fonts/`, `assets/img/`, `assets/js/` and `assets/vendor/` (an `AliasMatch` in
+`/etc/apache2/keyhelp/keyhelp.conf`, which every panel update rewrites). Themes built by
+lumen-panel 0.2.0 kept `lumen.css`, `lumen-island.js` and the logos directly in `assets/` and
+`assets/brand/`, so after the update they loaded without styles or logos. Since then the
+generator installs every file into one of those folders (`css/lumen.css`, `js/lumen-island.js`,
+`img/brand/…`), and `verify` reads the panel's rule and fails if any asset sits outside it.
+26.3 also moved the compiled templates from `cache/twig` to `/var/cache/keyhelp/twig`; an install
+now moves stale Lumen entries out of both, so the panel can't keep serving an old build.
+Rebuild once with `sync` (or let the units below do it).
+
 ## When the patch set does not fit the new templates
 
 `sync` stops with "the patch set does not fit this KeyHelp version" and changes nothing. The old

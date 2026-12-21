@@ -286,7 +286,8 @@ def copy_to(custom: Custom, dest: Path) -> None:
 def _src(value: str, theme_dir: str, cache: str) -> str:
     if value.startswith("https://"):
         return html.escape(value, quote=True)
-    return f"/theme/{theme_dir}/assets/{value}?v={cache}"
+    from .build import served  # late import: build imports this module
+    return f"/theme/{theme_dir}/assets/{served(value)}?v={cache}"
 
 
 def _img(value: str, place: str, alt: str, theme_dir: str, cache: str) -> str:
@@ -323,7 +324,7 @@ def logo_html(variant: Variant, place: str, branding: dict[str, str] | None, the
         if variant.has_dark_mode:
             stem = "compact" if place == "header" else "horizontal"
             w, h = LOCKUP_SIZE[place]
-            return (f'<img class="lumen-logo lumen-logo--{place}" src="/theme/{theme_dir}/assets/brand/luminare-lockup-'
+            return (f'<img class="lumen-logo lumen-logo--{place}" src="/theme/{theme_dir}/assets/img/brand/luminare-lockup-'
                     f"{stem}-{{{{ _app.theme.is_dark_mode ? 'dark' : 'light' }}}}.svg?v={cache}\" width=\"{w}\" "
                     f'height="{h}" alt="Luminare Development">')
     else:
@@ -369,15 +370,16 @@ def substitutions(variant: Variant, custom: Custom | None, theme_dir: str, cache
 
 def apply_to_assets(custom: Custom, assets_out: Path, stylesheets: tuple[str, ...]) -> None:
     """Append the overrides to the theme's stylesheets and copy the uploads to assets/custom/."""
+    from .build import serve_css_urls, served  # late import: build imports this module
     for name in stylesheets:
         kind = STYLESHEET_KINDS[name]
-        path = assets_out / name
+        path = assets_out / served(name)
         css = path.read_text(encoding="utf-8")
-        path.write_text(css.rstrip("\n") + "\n" + custom.css[kind], encoding="utf-8")
-    if custom.media:
-        (assets_out / MEDIA_DIR).mkdir(exist_ok=True)
-        for name in custom.media:
-            shutil.copyfile(custom.folder / MEDIA_DIR / name, assets_out / MEDIA_DIR / name)
+        path.write_text(css.rstrip("\n") + "\n" + serve_css_urls(custom.css[kind]), encoding="utf-8")
+    for name in custom.media:
+        target = assets_out / served(f"{MEDIA_DIR}/{name}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(custom.folder / MEDIA_DIR / name, target)
 
 
 def new_temp_dir() -> tempfile.TemporaryDirectory:

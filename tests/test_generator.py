@@ -96,8 +96,8 @@ class PatchTest(Env):
             self.assertEqual(text.count(p.marker), 1, p.id)
             self.assertNotIn("@@", text)
         base = (out / "layout/base.twig").read_text(encoding="utf-8")
-        self.assertLess(base.index(fk.theme_url(self.layout) + "/assets/css/style"), base.index("/theme/lumen/assets/lumen"))
-        self.assertLess(base.index("/theme/lumen/assets/lumen"), base.index("{% block page_css %}"))
+        self.assertLess(base.index(fk.theme_url(self.layout) + "/assets/css/style"), base.index("/theme/lumen/assets/css/lumen"))
+        self.assertLess(base.index("/theme/lumen/assets/css/lumen"), base.index("{% block page_css %}"))
         self.assertLess(base.index("{% block lumen_island %}"), base.index("</body>"))
         intern = (out / "layout/intern.twig").read_text(encoding="utf-8")
         self.assertTrue(intern.startswith("{% extends 'layout/base.twig' %}"))
@@ -160,9 +160,13 @@ class BuildVerifyTest(Env):
         self.assertEqual(settings["lumen_base_version"], self.version)
         self.assertIn("Not affiliated with or endorsed by Keyweb AG", settings["description"])
         self.assertTrue((out / "_screenshot.png").is_file())
-        self.assertTrue((out / "assets" / "lumen-island.js").is_file())
+        self.assertTrue((out / "assets" / "js" / "lumen-island.js").is_file())
         # KeyHelp's own assets are never copied
-        self.assertFalse((out / "assets" / "css").exists())
+        self.assertFalse((out / "assets" / "css" / "style.css").exists())  # KeyHelp's own stylesheet is never copied
+        # KeyHelp 26.3 serves theme files only from these folders; anything else is a 404 on the panel
+        stray = [str(f.relative_to(out / "assets")) for f in (out / "assets").rglob("*")
+                 if f.is_file() and f.relative_to(out / "assets").parts[0] not in {"css", "fonts", "img", "js", "vendor"}]
+        self.assertEqual(stray, [], "every asset must sit in a folder the panel serves")
         report = verify(out, self.kh)
         self.assertTrue(report.ok, report.errors)
         self.assertTrue(any(p.startswith("assets (") for p in report.passed))
@@ -190,7 +194,7 @@ class BuildVerifyTest(Env):
     def test_verify_finds_problems(self):
         out = self.build_to(self.tmp / "out").out_dir
         (self.base / "templates" / "views" / "new.twig").write_text("x", encoding="utf-8")
-        (out / "assets" / "brand" / "luminare-lockup-compact-dark.svg").unlink()
+        (out / "assets" / "img" / "brand" / "luminare-lockup-compact-dark.svg").unlink()
         intern = out / "templates" / "layout" / "intern.twig"
         intern.write_text(intern.read_text(encoding="utf-8") + "{% if x %}\n" + marker("intern-logo"), encoding="utf-8")
         errors = "\n".join(verify(out, self.kh).errors)
@@ -693,3 +697,25 @@ class SettingsFileTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TwigCacheFoldersTest(unittest.TestCase):
+    def test_system_cache_only_for_the_standard_install(self):
+        from lumen_panel.keyhelp import KeyHelpTree
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = KeyHelpTree(Path(tmp))
+            self.assertEqual(tree.twig_caches, [Path(tmp) / "cache" / "twig"],
+                             "a panel copy outside /home/keyhelp/www/keyhelp never touches /var/cache/keyhelp")
+
+
+class LazySourceCacheTest(unittest.TestCase):
+    def test_entries_without_a_recorded_path_are_selected(self):
+        from lumen_panel.twigcache import unattributable_entries
+        with tempfile.TemporaryDirectory() as tmp:
+            sub = Path(tmp) / "37"
+            sub.mkdir()
+            lazy = sub / ("a" * 32 + ".php")
+            lazy.write_text('<?php return Source::createWithLazyPath("", "layout/extern.twig", $this->getSourcePath(...));')
+            old = sub / ("b" * 32 + ".php")
+            old.write_text('<?php return new Source("", "layout/extern.twig", "/x/theme/default/templates/layout/extern.twig");')
+            self.assertEqual(unattributable_entries(Path(tmp)), [lazy])
