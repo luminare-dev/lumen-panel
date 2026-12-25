@@ -61,8 +61,9 @@ optional systemd units in `contrib/` ([docs/update.md](docs/update.md)).
 
 Colours for both modes, fonts, text size, radius, spacing, shadows, logos, favicon, login
 background and custom CSS come from a Lumen token file, the same format as the other Lumen
-themes. The offline customizer page (`lumen-panel-customizer.html`, from the `customizer` CI
-artifact) edits it with a live preview and downloads a customization ZIP; on the server,
+themes. The customizer page (<https://luminare-dev.github.io/lumen-panel/>, also offline as
+`lumen-panel-customizer.html` from the `customizer` CI artifact) edits it with a live preview and
+downloads a customization ZIP; on the server,
 `python3 -m lumen_panel apply-custom <zip> --keyhelp /home/keyhelp/www/keyhelp` checks it (dry
 run) and installs it with `--yes`, with backups and an undo command. See
 [docs/customize.md](docs/customize.md).
