@@ -8,6 +8,13 @@ the Conventional Commit titles of the merged pull requests; do not edit entries 
 <!-- release-please inserts each new release above the first line that starts with "## ["
      (or "## " and a digit). Keep the "Origin" entry below as the last entry of this file. -->
 
+## [0.3.0](https://github.com/luminare-dev/lumen-panel/compare/v0.2.1...v0.3.0) (2026-12-25)
+
+
+### Added
+
+* publish the customizer on GitHub Pages ([#34](https://github.com/luminare-dev/lumen-panel/issues/34)) ([2f82deb](https://github.com/luminare-dev/lumen-panel/commit/2f82deb27ba9fcdff026eb0704611bd82e0ecbd7))
+
 ## [0.2.1](https://github.com/luminare-dev/lumen-panel/compare/v0.2.0...v0.2.1) (2026-12-21)
 
 
