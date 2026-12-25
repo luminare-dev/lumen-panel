@@ -8,6 +8,13 @@ the Conventional Commit titles of the merged pull requests; do not edit entries 
 <!-- release-please inserts each new release above the first line that starts with "## ["
      (or "## " and a digit). Keep the "Origin" entry below as the last entry of this file. -->
 
+## [0.2.1](https://github.com/luminare-dev/lumen-panel/compare/v0.2.0...v0.2.1) (2026-12-21)
+
+
+### Fixed
+
+* support KeyHelp 26.3 (served asset folders, new twig cache) ([#32](https://github.com/luminare-dev/lumen-panel/issues/32)) ([6fb9c7a](https://github.com/luminare-dev/lumen-panel/commit/6fb9c7a07856e753a6f5d688be57abb81d33863d))
+
 ## [0.2.0](https://github.com/luminare-dev/lumen-panel/compare/v0.1.0...v0.2.0) (2026-11-27)
 
 
