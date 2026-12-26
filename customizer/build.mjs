@@ -49,7 +49,7 @@ function build(args) {
   const assets = args.assets;
   const font = dataUrl(join(assets, "fonts", "Sora[wght].ttf"), "font/ttf");
   const css = (name) =>
-    readFileSync(join(assets, name), "utf8").split('url("fonts/Sora%5Bwght%5D.ttf")').join(`url("${font}")`);
+    readFileSync(join(assets, name), "utf8").replace(/url\(["']?fonts\/Sora%5Bwght%5D\.ttf["']?\)/g, () => `url("${font}")`);
   const brand = {};
   for (const name of [
     "favicon.svg",
