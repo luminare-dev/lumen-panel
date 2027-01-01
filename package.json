@@ -32,7 +32,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
     "bulma": "0.9.4",
-    "fast-check": "4.11.0",
+    "fast-check": "5.0.1",
     "jsdom": "31.0.1",
     "lightningcss": "1.33.0",
     "react": "19.3.1",
